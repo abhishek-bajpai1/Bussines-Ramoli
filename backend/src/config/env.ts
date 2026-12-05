@@ -26,6 +26,8 @@ export const env = {
   firebaseProjectId:
     process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '',
   recaptchaSecretKey: process.env.RECAPTCHA_SECRET_KEY || '',
+  upstashRedisUrl: process.env.UPSTASH_REDIS_REST_URL || '',
+  upstashRedisToken: process.env.UPSTASH_REDIS_REST_TOKEN || '',
 };
 
 export const isCloudinaryConfigured = Boolean(

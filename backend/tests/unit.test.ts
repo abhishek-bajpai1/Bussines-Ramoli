@@ -14,6 +14,7 @@ import {
   verifyLocalVaultToken,
 } from '../src/services/cloudinary.service';
 import { signSessionToken } from '../src/middleware/auth';
+import { DistributedRateLimitStore } from '../src/middleware/rateLimit';
 
 // Helper to test Express app over an ephemeral localhost port without needing DB
 async function withTestServer(fn: (baseUrl: string) => Promise<void>) {
@@ -193,4 +194,24 @@ test('API & Security: CORS blocks untrusted third-party origins when credentials
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('access-control-allow-origin'), null);
   });
+});
+
+test('Unit: DistributedRateLimitStore tracks hits, decrements, and resets keys accurately', async () => {
+  const store = new DistributedRateLimitStore('test-suite');
+  store.init({ windowMs: 60_000 } as never);
+
+  const first = await store.increment('127.0.0.1');
+  assert.equal(first.totalHits, 1);
+  assert.ok(first.resetTime instanceof Date);
+
+  const second = await store.increment('127.0.0.1');
+  assert.equal(second.totalHits, 2);
+
+  await store.decrement('127.0.0.1');
+  const third = await store.increment('127.0.0.1');
+  assert.equal(third.totalHits, 2);
+
+  await store.resetKey('127.0.0.1');
+  const afterReset = await store.increment('127.0.0.1');
+  assert.equal(afterReset.totalHits, 1);
 });
