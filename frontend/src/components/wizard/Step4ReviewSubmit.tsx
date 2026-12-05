@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Pencil, ShieldCheck, AlertCircle } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api';
 import { ApplicationDetailResponse, PortalConfig } from '@/lib/types';
-import { RecaptchaWidget } from '@/components/ui/RecaptchaWidget';
+import { executeRecaptcha } from '@/lib/recaptcha';
 
 interface Props {
   applicationId: string;
@@ -34,10 +34,6 @@ export function Step4ReviewSubmit({ applicationId, data, config, onJumpToStep, o
   const [signatoryDesignation, setSignatoryDesignation] = useState(primarySig?.designation || '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
-  const [captchaReset, setCaptchaReset] = useState(0);
-
-  const hasRecaptcha = Boolean(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY);
 
   const idempotencyKey = useMemo(
     () => `submit-${applicationId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -68,13 +64,10 @@ export function Step4ReviewSubmit({ applicationId, data, config, onJumpToStep, o
       setError('Please accept all declarations before submitting.');
       return;
     }
-    if (hasRecaptcha && !recaptchaToken) {
-      setError('Please complete the reCAPTCHA verification before submitting.');
-      return;
-    }
 
     setSubmitting(true);
     try {
+      const recaptchaToken = await executeRecaptcha('submit_application');
       await apiFetch(`/api/applications/${applicationId}/submit`, {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey },
@@ -82,12 +75,11 @@ export function Step4ReviewSubmit({ applicationId, data, config, onJumpToStep, o
           acceptedItemIds: acceptedIds,
           signatoryName,
           signatoryDesignation,
-          recaptchaToken: recaptchaToken || undefined,
+          recaptchaToken,
         }),
       });
       router.push(`/applications/${applicationId}/track?submitted=1`);
     } catch (err) {
-      setCaptchaReset((n) => n + 1);
       setError(err instanceof ApiError ? err.message : 'Unable to submit application.');
       setSubmitting(false);
     }
@@ -262,10 +254,6 @@ export function Step4ReviewSubmit({ applicationId, data, config, onJumpToStep, o
           </div>
         </div>
       </fieldset>
-
-      <div className="pt-1">
-        <RecaptchaWidget onVerify={setRecaptchaToken} resetSignal={captchaReset} />
-      </div>
 
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">

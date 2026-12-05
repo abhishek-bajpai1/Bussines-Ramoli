@@ -24,7 +24,7 @@ import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { getFirebaseAuth, googleProvider } from '@/lib/firebase';
 import { UserProfile } from '@/lib/types';
-import { RecaptchaWidget } from '@/components/ui/RecaptchaWidget';
+import { executeRecaptcha } from '@/lib/recaptcha';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
 
@@ -66,10 +66,6 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
-  const [captchaReset, setCaptchaReset] = useState(0);
-
-  const hasRecaptcha = Boolean(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY);
 
   useEffect(() => {
     if (user) {
@@ -79,15 +75,17 @@ export default function AuthPage() {
 
   const exchangeFirebaseToken = async (
     idToken: string,
+    action: string,
     extra?: { fullName?: string; mobile?: string }
   ) => {
+    const recaptchaToken = await executeRecaptcha(action);
     const res = await apiFetch<{ user: UserProfile }>('/api/auth/firebase', {
       method: 'POST',
       body: JSON.stringify({
         idToken,
         fullName: extra?.fullName?.trim() || undefined,
         mobile: extra?.mobile?.trim() || undefined,
-        recaptchaToken: recaptchaToken || undefined,
+        recaptchaToken,
       }),
     });
     setUser(res.user);
@@ -97,20 +95,15 @@ export default function AuthPage() {
   const handleGoogleSignIn = async () => {
     setError(null);
     setInfo(null);
-    if (hasRecaptcha && !recaptchaToken) {
-      setError('Please complete the reCAPTCHA verification below before signing in.');
-      return;
-    }
     setLoading(true);
     try {
       const auth = getFirebaseAuth();
       const cred = await signInWithPopup(auth, googleProvider);
       const idToken = await cred.user.getIdToken();
-      await exchangeFirebaseToken(idToken, {
+      await exchangeFirebaseToken(idToken, 'google_login', {
         fullName: cred.user.displayName || undefined,
       });
     } catch (err) {
-      setCaptchaReset((n) => n + 1);
       setError(err instanceof ApiError ? err.message : mapFirebaseError(err));
     } finally {
       setLoading(false);
@@ -121,12 +114,6 @@ export default function AuthPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
-
-    if (mode !== 'reset' && hasRecaptcha && !recaptchaToken) {
-      setError('Please complete the reCAPTCHA verification before continuing.');
-      return;
-    }
-
     setLoading(true);
 
     try {
@@ -152,12 +139,11 @@ export default function AuthPage() {
       }
 
       const idToken = await cred.user.getIdToken(true);
-      await exchangeFirebaseToken(idToken, {
+      await exchangeFirebaseToken(idToken, mode === 'signup' ? 'signup' : 'login', {
         fullName: fullName.trim() || cred.user.displayName || undefined,
         mobile: mobile.trim() || undefined,
       });
     } catch (err) {
-      setCaptchaReset((n) => n + 1);
       setError(err instanceof ApiError ? err.message : mapFirebaseError(err));
     } finally {
       setLoading(false);
@@ -412,12 +398,6 @@ export default function AuthPage() {
                   )}
                 </button>
               </div>
-            </div>
-          )}
-
-          {mode !== 'reset' && (
-            <div className="pt-1">
-              <RecaptchaWidget onVerify={setRecaptchaToken} resetSignal={captchaReset} />
             </div>
           )}
 
