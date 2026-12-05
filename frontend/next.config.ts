@@ -2,11 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import type { NextConfig } from 'next';
 
-function loadRootPublicEnv(): Record<string, string> {
+function loadRootEnv(): Record<string, string> {
   const rootEnvPath = path.resolve(__dirname, '../.env');
-  const publicEnv: Record<string, string> = {};
+  const parsed: Record<string, string> = {};
 
-  if (!fs.existsSync(rootEnvPath)) return publicEnv;
+  if (!fs.existsSync(rootEnvPath)) return parsed;
 
   const lines = fs.readFileSync(rootEnvPath, 'utf-8').split(/\r?\n/);
   for (const rawLine of lines) {
@@ -16,17 +16,35 @@ function loadRootPublicEnv(): Record<string, string> {
     if (eqIdx === -1) continue;
     const key = line.slice(0, eqIdx).trim();
     const value = line.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '');
-    if (key.startsWith('NEXT_PUBLIC_')) {
-      publicEnv[key] = value;
-    }
+    parsed[key] = value;
   }
 
-  return publicEnv;
+  return parsed;
 }
+
+const rootEnv = loadRootEnv();
+const publicEnv: Record<string, string> = {};
+
+for (const [key, value] of Object.entries(rootEnv)) {
+  if (key.startsWith('NEXT_PUBLIC_') && process.env[key] === undefined) {
+    publicEnv[key] = value;
+  }
+}
+
+const backendProxyUrl = process.env.BACKEND_API_URL || '';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  env: loadRootPublicEnv(),
+  env: publicEnv,
+  async rewrites() {
+    if (!backendProxyUrl) return [];
+    return [
+      {
+        source: '/api/:path*',
+        destination: `${backendProxyUrl.replace(/\/$/, '')}/api/:path*`,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
