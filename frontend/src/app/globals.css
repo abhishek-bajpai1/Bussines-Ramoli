@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #fdfbf5;
+  --bg-card: #ffffff;
+  --text-primary: #1f2428;
+  --text-secondary: #5c5346;
+  --brand-gold: #b8860b;
+  --brand-gold-hover: #9a6f06;
+  --brand-gold-soft: #fdf4e3;
+}
+
+html {
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+/* Subtle editorial grid matching Ramoli Finance brand aesthetic */
+.ramoli-hero-bg {
+  background-color: #fdfbf5;
+  background-image:
+    linear-gradient(to right, rgba(184, 134, 11, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(184, 134, 11, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Accessible high-contrast focus ring */
+:focus-visible {
+  outline: 3px solid #b8860b;
+  outline-offset: 2px;
+}
+
+/* Native form controls: prevent iOS zoom & maintain >= 48px tap target */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select,
+textarea {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 48px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #b8860b;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* Non-intrusive validation styling only after user interaction */
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+  border-color: #dc2626;
+}
+
+/* Prevent page scroll chaining behind native modal <dialog> */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(31, 36, 40, 0.55);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
