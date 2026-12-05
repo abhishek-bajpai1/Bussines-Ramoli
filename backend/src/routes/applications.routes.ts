@@ -119,7 +119,8 @@ const peopleSchema = z.object({
         residentialAddress: z.string().trim().max(300).optional().or(z.literal('')),
       })
     )
-    .min(1, 'Please add at least one key individual.'),
+    .min(1, 'Please add at least one key individual.')
+    .max(50, 'Maximum 50 individuals allowed.'),
 });
 
 const signatoriesSchema = z.object({
@@ -147,24 +148,30 @@ const signatoriesSchema = z.object({
         isPrimaryDeclarationSignatory: z.boolean().default(false),
       })
     )
-    .min(1, 'At least one authorized signatory is required.'),
+    .min(1, 'At least one authorized signatory is required.')
+    .max(25, 'Maximum 25 signatories allowed.'),
 });
 
 const ownershipSchema = z.object({
-  ownerships: z.array(
-    z.object({
-      ownerName: z.string().trim().min(2, 'Owner name is required.').max(160),
-      ownerType: z.enum(['INDIVIDUAL', 'ENTITY']),
-      ownershipPercentage: z.coerce.number().min(0.01, 'Percentage must be greater than 0.').max(100),
-      isBeneficialOwner: z.boolean().default(false),
-      panOrId: z.string().trim().toUpperCase().max(30).optional().or(z.literal('')),
-      nationality: z.string().trim().max(60).default('Indian'),
-    })
-  ),
+  ownerships: z
+    .array(
+      z.object({
+        ownerName: z.string().trim().min(2, 'Owner name is required.').max(160),
+        ownerType: z.enum(['INDIVIDUAL', 'ENTITY']),
+        ownershipPercentage: z.coerce.number().min(0.01, 'Percentage must be greater than 0.').max(100),
+        isBeneficialOwner: z.boolean().default(false),
+        panOrId: z.string().trim().toUpperCase().max(30).optional().or(z.literal('')),
+        nationality: z.string().trim().max(60).default('Indian'),
+      })
+    )
+    .max(50, 'Maximum 50 ownership records allowed.'),
 });
 
 const submitSchema = z.object({
-  acceptedItemIds: z.array(z.string()).min(DECLARATION_ITEMS.length, 'All declarations must be accepted.'),
+  acceptedItemIds: z
+    .array(z.string().max(60))
+    .min(DECLARATION_ITEMS.length, 'All declarations must be accepted.')
+    .max(20),
   signatoryName: z.string().trim().min(2, 'Signatory full name is required.').max(150),
   signatoryDesignation: z.string().trim().max(100).optional().or(z.literal('')),
   recaptchaToken: z.string().optional(),

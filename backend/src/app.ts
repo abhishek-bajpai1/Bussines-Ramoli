@@ -25,12 +25,12 @@ export function createApp() {
   const allowedOrigins = env.frontendOrigin
     .split(',')
     .map((o) => o.trim())
-    .filter(Boolean);
+    .filter((o) => Boolean(o) && o !== '*');
 
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+        if (!origin || allowedOrigins.includes(origin)) {
           callback(null, true);
           return;
         }
