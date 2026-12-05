@@ -20,6 +20,15 @@ import {
 import { evaluateApplicationReadiness } from '../services/validation.service';
 import { dispatchNotification } from '../services/notification.service';
 import { verifyRecaptchaToken } from '../services/recaptcha.service';
+import {
+  validateCinForConstitution,
+  validateGstinAgainstPan,
+  validateIncorporationDate,
+  validateIndividualPan,
+  validateLlpin,
+  validatePanForConstitution,
+  validateRbiBeneficialOwnership,
+} from '../utils/rbiValidation';
 
 const router = Router();
 
@@ -353,17 +362,34 @@ router.put(
       const body = req.body;
       const rule = getConstitutionRule(body.constitutionType);
 
+      const fieldErrors: Record<string, string> = {};
+      const panErr = validatePanForConstitution(body.pan, body.constitutionType);
+      if (panErr) fieldErrors.pan = panErr;
+
+      const gstErr = validateGstinAgainstPan(body.gstin, body.pan);
+      if (gstErr) fieldErrors.gstin = gstErr;
+
       if (rule.requiresCin && !body.cin) {
-        res.status(400).json({
-          error: 'Validation failed.',
-          fieldErrors: { cin: `CIN is mandatory for ${rule.label}.` },
-        });
-        return;
+        fieldErrors.cin = `CIN is mandatory for ${rule.label}.`;
+      } else {
+        const cinErr = validateCinForConstitution(body.cin, body.constitutionType);
+        if (cinErr) fieldErrors.cin = cinErr;
       }
+
       if (rule.requiresLlpin && !body.llpin) {
+        fieldErrors.llpin = `LLPIN is mandatory for ${rule.label}.`;
+      } else {
+        const llpinErr = validateLlpin(body.llpin);
+        if (llpinErr) fieldErrors.llpin = llpinErr;
+      }
+
+      const dateErr = validateIncorporationDate(body.incorporationDate);
+      if (dateErr) fieldErrors.incorporationDate = dateErr;
+
+      if (Object.keys(fieldErrors).length > 0) {
         res.status(400).json({
-          error: 'Validation failed.',
-          fieldErrors: { llpin: `LLPIN is mandatory for ${rule.label}.` },
+          error: Object.values(fieldErrors)[0],
+          fieldErrors,
         });
         return;
       }
@@ -466,6 +492,14 @@ router.put(
         return;
       }
 
+      for (const person of req.body.people as Array<{ fullName: string; pan?: string }>) {
+        const personPanErr = validateIndividualPan(person.pan);
+        if (personPanErr) {
+          res.status(400).json({ error: `${person.fullName}: ${personPanErr}` });
+          return;
+        }
+      }
+
       await BusinessPerson.deleteMany({ applicationId: app._id, userId: req.user!.userId });
       const inserted = await BusinessPerson.insertMany(
         req.body.people.map((p: Record<string, unknown>) => ({
@@ -554,6 +588,15 @@ router.put(
         res.status(400).json({
           error: `Total ownership percentage for ${rule.label} must equal 100% (currently ${total}%).`,
         });
+        return;
+      }
+
+      const rbiBoErr = validateRbiBeneficialOwnership(
+        req.body.ownerships,
+        customer?.constitutionType
+      );
+      if (rbiBoErr) {
+        res.status(400).json({ error: rbiBoErr });
         return;
       }
 

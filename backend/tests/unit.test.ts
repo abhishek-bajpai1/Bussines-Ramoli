@@ -15,6 +15,14 @@ import {
 } from '../src/services/cloudinary.service';
 import { signSessionToken } from '../src/middleware/auth';
 import { DistributedRateLimitStore } from '../src/middleware/rateLimit';
+import {
+  validatePanForConstitution,
+  validateGstinAgainstPan,
+  validateCinForConstitution,
+  validateIndividualPan,
+  validateRbiBeneficialOwnership,
+} from '../src/utils/rbiValidation';
+import { verifyDocumentIntegrity } from '../src/utils/documentIntegrity';
 
 // Helper to test Express app over an ephemeral localhost port without needing DB
 async function withTestServer(fn: (baseUrl: string) => Promise<void>) {
@@ -214,4 +222,72 @@ test('Unit: DistributedRateLimitStore tracks hits, decrements, and resets keys a
   await store.resetKey('127.0.0.1');
   const afterReset = await store.increment('127.0.0.1');
   assert.equal(afterReset.totalHits, 1);
+});
+
+test('RBI KYC: PAN 4th-character, GSTIN-to-PAN, CIN, and 10% UBO rules are enforced', () => {
+  // Valid Company PAN (4th char = C)
+  assert.equal(validatePanForConstitution('AAACR1234F', 'PRIVATE_LIMITED'), null);
+  // Personal PAN (4th char = P) rejected for Private Limited Company
+  assert.ok(validatePanForConstitution('AAAPR1234F', 'PRIVATE_LIMITED'));
+  // Valid Firm PAN (4th char = F) for Partnership/LLP
+  assert.equal(validatePanForConstitution('AAAFR1234F', 'LLP'), null);
+  // Individual PAN must have 4th char = P
+  assert.equal(validateIndividualPan('ABCPE1234F'), null);
+  assert.ok(validateIndividualPan('ABCCE1234F'));
+
+  // GSTIN embedded PAN must match Entity PAN
+  assert.equal(validateGstinAgainstPan('27AAACR1234F1Z5', 'AAACR1234F'), null);
+  assert.ok(validateGstinAgainstPan('27BBBBB9999F1Z5', 'AAACR1234F'));
+  assert.ok(validateGstinAgainstPan('99AAACR1234F1Z5', 'AAACR1234F')); // invalid state code
+
+  // MCA CIN class must match constitution
+  assert.equal(validateCinForConstitution('U12345MH2020PTC123456', 'PRIVATE_LIMITED'), null);
+  assert.ok(validateCinForConstitution('U12345MH2020PLC123456', 'PRIVATE_LIMITED'));
+
+  // PMLA / RBI 10% Beneficial Ownership threshold
+  assert.ok(
+    validateRbiBeneficialOwnership(
+      [{ ownerName: 'A', ownerType: 'INDIVIDUAL', ownershipPercentage: 25, isBeneficialOwner: false }],
+      'PRIVATE_LIMITED'
+    )
+  );
+  assert.equal(
+    validateRbiBeneficialOwnership(
+      [{ ownerName: 'A', ownerType: 'INDIVIDUAL', ownershipPercentage: 25, isBeneficialOwner: true }],
+      'PRIVATE_LIMITED'
+    ),
+    null
+  );
+});
+
+test('Anti-Fake Document Integrity: rejects tiny, truncated, JS-embedded, and mismatched-extension files', () => {
+  // Tiny / blank fake PDF
+  const tinyPdf = Buffer.from('%PDF-1.4\n/Page\n%%EOF');
+  assert.equal(verifyDocumentIntegrity(tinyPdf, 'pan.pdf').valid, false);
+
+  // Scripted / malicious PDF (> 2KB)
+  const scriptedPdf = Buffer.from(`%PDF-1.4\n/Page /JavaScript (alert(1)) ${' '.repeat(2500)}\n%%EOF`);
+  const scriptRes = verifyDocumentIntegrity(scriptedPdf, 'pan.pdf');
+  assert.equal(scriptRes.valid, false);
+  assert.match(scriptRes.reason || '', /active scripts/i);
+
+  // Valid clean PDF (> 2KB with /Page and %%EOF)
+  const cleanPdf = Buffer.from(`%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n${' '.repeat(2500)}\n%%EOF`);
+  const cleanRes = verifyDocumentIntegrity(cleanPdf, 'pan.pdf');
+  assert.equal(cleanRes.valid, true);
+  assert.ok(cleanRes.sha256Hash && cleanRes.sha256Hash.length === 64);
+
+  // Extension spoofing (PDF bytes uploaded as .jpg)
+  assert.equal(verifyDocumentIntegrity(cleanPdf, 'fake.jpg').valid, false);
+
+  // Low-resolution 10x10 PNG rejected per RBI legibility minimum (300x200)
+  const lowResPng = Buffer.alloc(6000);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(lowResPng, 0);
+  lowResPng.write('IHDR', 12, 'ascii');
+  lowResPng.writeUInt32BE(10, 16);
+  lowResPng.writeUInt32BE(10, 20);
+  lowResPng.write('IEND', 5990, 'ascii');
+  const lowResResult = verifyDocumentIntegrity(lowResPng, 'scan.png');
+  assert.equal(lowResResult.valid, false);
+  assert.match(lowResResult.reason || '', /resolution/i);
 });

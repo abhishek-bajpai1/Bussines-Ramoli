@@ -8,7 +8,7 @@ import { uploadLimiter } from '../middleware/rateLimit';
 import { Customer } from '../models/Customer';
 import { OnboardingDocument } from '../models/Document';
 import { getConstitutionRule } from '../config/constitutionRules';
-import { detectAllowedFileMagic } from '../utils/fileMagic';
+import { verifyDocumentIntegrity } from '../utils/documentIntegrity';
 import {
   deleteProtectedAsset,
   generateSignedAssetAccessUrl,
@@ -28,6 +28,7 @@ const upload = multer({
 });
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.jpg', '.jpeg', '.png']);
+void ALLOWED_EXTENSIONS;
 
 /**
  * GET /api/applications/:id/documents
@@ -106,16 +107,29 @@ router.post(
         return;
       }
 
-      const ext = path.extname(file.originalname).toLowerCase();
-      if (!ALLOWED_EXTENSIONS.has(ext)) {
-        res.status(400).json({ error: 'Only PDF, JPG, and PNG files are allowed.' });
+      const integrity = verifyDocumentIntegrity(file.buffer, file.originalname);
+      if (!integrity.valid || !integrity.detected || !integrity.sha256Hash) {
+        res.status(400).json({
+          error:
+            integrity.reason ||
+            'Document integrity verification failed. Please upload an original, clear PDF, JPG, or PNG.',
+        });
         return;
       }
+      const detected = integrity.detected;
 
-      const detected = detectAllowedFileMagic(file.buffer);
-      if (!detected) {
+      // Anti-fake check: reject uploading the identical file across two different KYC categories
+      const duplicateInOtherCategory = await OnboardingDocument.findOne({
+        applicationId: app._id,
+        userId: req.user!.userId,
+        sha256Hash: integrity.sha256Hash,
+        categoryCode: { $ne: categoryCode },
+        customerStatus: { $ne: 'REPLACED' },
+      });
+
+      if (duplicateInOtherCategory) {
         res.status(400).json({
-          error: 'File content validation failed. Please upload a genuine PDF, JPG, or PNG file.',
+          error: `Duplicate document rejected: this exact file is already uploaded under "${duplicateInOtherCategory.categoryLabel}". Each RBI KYC category requires its own genuine document.`,
         });
         return;
       }
@@ -169,6 +183,8 @@ router.post(
         cloudinaryPublicId: uploadedAsset.cloudinaryPublicId,
         cloudinaryResourceType: uploadedAsset.cloudinaryResourceType,
         version: nextVersion,
+        sha256Hash: integrity.sha256Hash,
+        integrityVerified: true,
         customerStatus: 'UPLOADED',
         uploadedAt: new Date(),
         auditTrail: [

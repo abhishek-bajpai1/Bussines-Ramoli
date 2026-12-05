@@ -23,6 +23,8 @@ export interface IOnboardingDocument extends MongooseDocument {
   cloudinaryPublicId: string;
   cloudinaryResourceType: 'image' | 'raw' | 'auto';
   version: number;
+  sha256Hash?: string;
+  integrityVerified: boolean;
   customerStatus: CustomerDocumentStatus;
   resubmissionInstruction?: string;
   uploadedAt: Date;
@@ -56,6 +58,8 @@ const documentSchema = new Schema<IOnboardingDocument>(
     cloudinaryPublicId: { type: String, required: true },
     cloudinaryResourceType: { type: String, enum: ['image', 'raw', 'auto'], default: 'image' },
     version: { type: Number, default: 1 },
+    sha256Hash: { type: String, index: true },
+    integrityVerified: { type: Boolean, default: true },
     customerStatus: {
       type: String,
       enum: ['UPLOADED', 'ACCEPTED', 'ACTION_REQUIRED', 'REPLACED'],

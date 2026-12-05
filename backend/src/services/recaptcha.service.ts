@@ -30,7 +30,7 @@ export async function verifyRecaptchaToken(
   }
 
   if (!token || token.trim().length < 10) {
-    return { valid: false, reason: 'Please complete the reCAPTCHA verification.' };
+    return { valid: false, reason: 'Security verification is required. Please try again.' };
   }
 
   try {
@@ -47,30 +47,27 @@ export async function verifyRecaptchaToken(
     });
 
     if (!res.ok) {
-      return { valid: false, reason: 'Unable to reach Google reCAPTCHA verification service.' };
+      return { valid: false, reason: 'Security verification service temporarily unavailable.' };
     }
 
     const data = (await res.json()) as SiteVerifyResponse;
     if (!data.success) {
-      const codes = (data['error-codes'] || []).join(', ');
       return {
         valid: false,
-        reason: codes
-          ? `reCAPTCHA verification failed (${codes}). Please try again.`
-          : 'reCAPTCHA verification failed. Please try again.',
+        reason: 'Security verification failed. Please refresh the page and try again.',
       };
     }
 
-    // If v3 score is returned, enforce minimum human confidence threshold
+    // Enforce minimum human confidence threshold
     if (typeof data.score === 'number' && data.score < 0.5) {
       return {
         valid: false,
-        reason: 'Automated activity suspected. Please retry verification.',
+        reason: 'Automated activity detected. Please retry verification.',
       };
     }
 
     return { valid: true };
   } catch {
-    return { valid: false, reason: 'reCAPTCHA verification error. Please try again.' };
+    return { valid: false, reason: 'Security verification error. Please try again.' };
   }
 }

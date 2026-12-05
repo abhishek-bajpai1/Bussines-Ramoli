@@ -33,7 +33,7 @@ function loadRecaptchaV3Script(siteKey: string): Promise<void> {
     script.async = true;
     script.defer = true;
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error('Failed to load Google reCAPTCHA script.'));
+    script.onerror = () => reject(new Error('Security verification could not be loaded.'));
     document.head.appendChild(script);
   });
 
@@ -41,7 +41,7 @@ function loadRecaptchaV3Script(siteKey: string): Promise<void> {
 }
 
 /**
- * Executes invisible Google reCAPTCHA v3 for the given action and returns a fresh token.
+ * Executes invisible security verification for the given action and returns a fresh token.
  */
 export async function executeRecaptcha(action: string): Promise<string | undefined> {
   const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || '';
@@ -51,14 +51,14 @@ export async function executeRecaptcha(action: string): Promise<string | undefin
 
   return new Promise((resolve, reject) => {
     if (!window.grecaptcha) {
-      reject(new Error('Google reCAPTCHA is unavailable. Please refresh and try again.'));
+      reject(new Error('Security verification is unavailable. Please refresh and try again.'));
       return;
     }
     window.grecaptcha.ready(() => {
       window.grecaptcha!
         .execute(siteKey, { action })
         .then(resolve)
-        .catch(() => reject(new Error('reCAPTCHA verification could not be completed.')));
+        .catch(() => reject(new Error('Security verification could not be completed.')));
     });
   });
 }

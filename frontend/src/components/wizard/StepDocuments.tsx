@@ -116,8 +116,10 @@ export function StepDocuments({ applicationId, onSaved, onBack, onNext }: Props)
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-950">
-        Document checklist tailored for <strong>{constitutionLabel}</strong>. Accepted formats:{' '}
-        <strong>PDF, JPG, PNG</strong> (max 5 MB each). Files are stored privately with signed access.
+        <strong>RBI KYC Document Checklist ({constitutionLabel}):</strong> Upload clear, original{' '}
+        <strong>PDF, JPG, or PNG</strong> files (max 5 MB; minimum 300×200px for scans). Each
+        document undergoes automated integrity and duplicate-file verification — blank, tampered, or
+        duplicate documents across categories are automatically rejected.
       </div>
 
       {error && (

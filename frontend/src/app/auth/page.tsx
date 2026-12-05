@@ -42,9 +42,9 @@ function mapFirebaseError(err: unknown): string {
     case 'auth/popup-closed-by-user':
       return 'Sign-in popup was closed before completing. Please try again.';
     case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase Console (Authentication → Settings → Authorized domains).';
+      return 'Sign-in is not authorized for this domain. Please contact support.';
     case 'auth/operation-not-allowed':
-      return 'This sign-in method is not enabled yet in Firebase Console (Authentication → Sign-in method).';
+      return 'This sign-in method is currently unavailable. Please contact support.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a few minutes and try again.';
     default:
@@ -166,7 +166,7 @@ export default function AuthPage() {
                 : 'Reset Password'}
             </h1>
             <p className="text-xs text-stone-500">
-              Secured by Firebase Authentication · Ramoli Dealers Pvt Ltd
+              Secure Customer Portal · Ramoli Dealers Private Limited
             </p>
           </div>
         </div>

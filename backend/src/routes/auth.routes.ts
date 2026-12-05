@@ -69,7 +69,7 @@ router.post('/firebase', otpLimiter, validateBody(firebaseAuthSchema), async (re
 
     const verified = await verifyFirebaseIdToken(req.body.idToken);
     if (!verified.email) {
-      res.status(400).json({ error: 'An email address is required on your Firebase account.' });
+      res.status(400).json({ error: 'A verified email address is required to sign in.' });
       return;
     }
 
@@ -120,12 +120,9 @@ router.post('/firebase', otpLimiter, validateBody(firebaseAuthSchema), async (re
         mobileVerified: user.mobileVerified,
       },
     });
-  } catch (err) {
+  } catch {
     res.status(401).json({
-      error:
-        err instanceof Error
-          ? `Firebase authentication failed: ${err.message}`
-          : 'Invalid or expired Firebase authentication token.',
+      error: 'Authentication failed or your session token has expired. Please sign in again.',
     });
   }
 });

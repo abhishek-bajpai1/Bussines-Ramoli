@@ -3,7 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env';
-import { generalLimiter, getActiveRateLimitBackend } from './middleware/rateLimit';
+import { generalLimiter } from './middleware/rateLimit';
 import { errorHandler } from './middleware/errorHandler';
 import configRoutes from './routes/config.routes';
 import authRoutes from './routes/auth.routes';
@@ -48,7 +48,6 @@ export function createApp() {
     res.json({
       status: 'ok',
       service: 'business-customer-onboarding-api',
-      rateLimitStore: getActiveRateLimitBackend(),
       timestamp: new Date().toISOString(),
     });
   });
