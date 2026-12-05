@@ -35,7 +35,16 @@ const router = Router();
 const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const gstinRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const pinRegex = /^[1-9][0-9]{5}$/;
-const mobileRegex = /^(\+91)?[6-9]\d{9}$/;
+const mobileRegex = /^(\+91|91)?[6-9]\d{9}$/;
+
+const normalizedMobileSchema = z.preprocess(
+  (val) => {
+    if (typeof val !== 'string') return val;
+    const cleaned = val.replace(/[\s\-()]/g, '');
+    return cleaned.startsWith('0') && cleaned.length === 11 ? cleaned.slice(1) : cleaned;
+  },
+  z.string().regex(mobileRegex, 'Enter a valid 10-digit Indian mobile number.')
+);
 
 const businessSchema = z.object({
   legalName: z.string().trim().min(2, 'Legal business name is required.').max(200),
@@ -123,7 +132,7 @@ const peopleSchema = z.object({
           .or(z.literal('')),
         dinOrDpin: z.string().trim().toUpperCase().max(20).optional().or(z.literal('')),
         email: z.string().trim().email('Enter a valid email address.'),
-        mobile: z.string().trim().regex(mobileRegex, 'Enter a valid 10-digit Indian mobile number.'),
+        mobile: normalizedMobileSchema,
         ownershipPercentage: z.coerce.number().min(0).max(100).optional(),
         residentialAddress: z.string().trim().max(300).optional().or(z.literal('')),
       })
@@ -139,7 +148,7 @@ const signatoriesSchema = z.object({
         fullName: z.string().trim().min(2, 'Full name is required.').max(150),
         designation: z.string().trim().min(2, 'Designation is required.').max(100),
         email: z.string().trim().email('Enter a valid email address.'),
-        mobile: z.string().trim().regex(mobileRegex, 'Enter a valid 10-digit Indian mobile number.'),
+        mobile: normalizedMobileSchema,
         pan: z
           .string()
           .trim()

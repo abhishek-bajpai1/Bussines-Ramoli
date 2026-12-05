@@ -97,6 +97,7 @@ export function Step2PeopleOwnership({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const requires100 = rule?.requiresOwnershipTotal100 ?? false;
   const totalPct = Number(
@@ -147,6 +148,7 @@ export function Step2PeopleOwnership({
   const handleSave = async (e: React.FormEvent, goNext: boolean) => {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setSaving(true);
 
     try {
@@ -204,7 +206,12 @@ export function Step2PeopleOwnership({
       await onSaved();
       if (goNext) onNext();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to save people and ownership details.');
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setFieldErrors(err.fieldErrors || {});
+      } else {
+        setError('Unable to save people and ownership details.');
+      }
     } finally {
       setSaving(false);
     }
@@ -214,7 +221,16 @@ export function Step2PeopleOwnership({
     <form onSubmit={(e) => handleSave(e, true)} className="space-y-8">
       {error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          {error}
+          <p className="font-semibold">{error}</p>
+          {Object.keys(fieldErrors).length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
+              {Object.entries(fieldErrors).map(([key, msg]) => (
+                <li key={key}>
+                  <span className="font-mono font-semibold">{key}:</span> {msg}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

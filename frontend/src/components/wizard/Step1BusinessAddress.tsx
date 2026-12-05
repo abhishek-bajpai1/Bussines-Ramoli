@@ -115,7 +115,16 @@ export function Step1BusinessAddress({ applicationId, initial, config, onSaved, 
     <form onSubmit={(e) => handleSave(e, true)} className="space-y-8">
       {error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          {error}
+          <p className="font-semibold">{error}</p>
+          {Object.keys(fieldErrors).length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
+              {Object.entries(fieldErrors).map(([key, msg]) => (
+                <li key={key}>
+                  <span className="font-mono font-semibold">{key}:</span> {msg}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

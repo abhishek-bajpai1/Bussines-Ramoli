@@ -6,8 +6,11 @@ export function validateBody<T>(schema: ZodSchema<T>) {
     const result = schema.safeParse(req.body);
     if (!result.success) {
       const fieldErrors = formatZodErrors(result.error);
+      const firstMessage = Object.values(fieldErrors)[0];
       res.status(400).json({
-        error: 'Validation failed. Please review the highlighted fields.',
+        error: firstMessage
+          ? `Validation failed: ${firstMessage}`
+          : 'Validation failed. Please review the highlighted fields.',
         fieldErrors,
       });
       return;
