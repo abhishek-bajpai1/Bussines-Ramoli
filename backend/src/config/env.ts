@@ -25,6 +25,7 @@ export const env = {
   supportPhone: process.env.SUPPORT_PHONE || '+91-1800-000-2200',
   firebaseProjectId:
     process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '',
+  recaptchaSecretKey: process.env.RECAPTCHA_SECRET_KEY || '',
 };
 
 export const isCloudinaryConfigured = Boolean(

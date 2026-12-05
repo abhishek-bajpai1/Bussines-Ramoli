@@ -19,6 +19,7 @@ import {
 } from '../config/constitutionRules';
 import { evaluateApplicationReadiness } from '../services/validation.service';
 import { dispatchNotification } from '../services/notification.service';
+import { verifyRecaptchaToken } from '../services/recaptcha.service';
 
 const router = Router();
 
@@ -166,6 +167,7 @@ const submitSchema = z.object({
   acceptedItemIds: z.array(z.string()).min(DECLARATION_ITEMS.length, 'All declarations must be accepted.'),
   signatoryName: z.string().trim().min(2, 'Signatory full name is required.').max(150),
   signatoryDesignation: z.string().trim().max(100).optional().or(z.literal('')),
+  recaptchaToken: z.string().optional(),
 });
 
 /**
@@ -615,6 +617,13 @@ router.post(
         res.status(409).json({
           error: `Application ${app.referenceNumber} has already been submitted.`,
         });
+        return;
+      }
+
+      // Verify Google reCAPTCHA before final submission
+      const captchaCheck = await verifyRecaptchaToken(req.body.recaptchaToken, req.ip);
+      if (!captchaCheck.valid) {
+        res.status(400).json({ error: captchaCheck.reason || 'Please complete the reCAPTCHA verification.' });
         return;
       }
 

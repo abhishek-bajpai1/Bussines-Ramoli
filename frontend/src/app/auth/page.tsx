@@ -24,6 +24,7 @@ import { apiFetch, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { getFirebaseAuth, googleProvider } from '@/lib/firebase';
 import { UserProfile } from '@/lib/types';
+import { RecaptchaWidget } from '@/components/ui/RecaptchaWidget';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
 
@@ -65,6 +66,10 @@ export default function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+
+  const hasRecaptcha = Boolean(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY);
 
   useEffect(() => {
     if (user) {
@@ -82,6 +87,7 @@ export default function AuthPage() {
         idToken,
         fullName: extra?.fullName?.trim() || undefined,
         mobile: extra?.mobile?.trim() || undefined,
+        recaptchaToken: recaptchaToken || undefined,
       }),
     });
     setUser(res.user);
@@ -91,6 +97,10 @@ export default function AuthPage() {
   const handleGoogleSignIn = async () => {
     setError(null);
     setInfo(null);
+    if (hasRecaptcha && !recaptchaToken) {
+      setError('Please complete the reCAPTCHA verification below before signing in.');
+      return;
+    }
     setLoading(true);
     try {
       const auth = getFirebaseAuth();
@@ -100,6 +110,7 @@ export default function AuthPage() {
         fullName: cred.user.displayName || undefined,
       });
     } catch (err) {
+      setCaptchaReset((n) => n + 1);
       setError(err instanceof ApiError ? err.message : mapFirebaseError(err));
     } finally {
       setLoading(false);
@@ -110,6 +121,12 @@ export default function AuthPage() {
     e.preventDefault();
     setError(null);
     setInfo(null);
+
+    if (mode !== 'reset' && hasRecaptcha && !recaptchaToken) {
+      setError('Please complete the reCAPTCHA verification before continuing.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -140,6 +157,7 @@ export default function AuthPage() {
         mobile: mobile.trim() || undefined,
       });
     } catch (err) {
+      setCaptchaReset((n) => n + 1);
       setError(err instanceof ApiError ? err.message : mapFirebaseError(err));
     } finally {
       setLoading(false);
@@ -394,6 +412,12 @@ export default function AuthPage() {
                   )}
                 </button>
               </div>
+            </div>
+          )}
+
+          {mode !== 'reset' && (
+            <div className="pt-1">
+              <RecaptchaWidget onVerify={setRecaptchaToken} resetSignal={captchaReset} />
             </div>
           )}
 

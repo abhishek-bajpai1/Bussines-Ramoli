@@ -12,6 +12,7 @@ import {
 } from '../middleware/auth';
 import { env } from '../config/env';
 import { verifyFirebaseIdToken } from '../services/firebaseAuth.service';
+import { verifyRecaptchaToken } from '../services/recaptcha.service';
 
 const router = Router();
 
@@ -50,15 +51,22 @@ const firebaseAuthSchema = z.object({
   idToken: z.string().min(20, 'Valid Firebase ID token is required.'),
   fullName: z.string().trim().max(120).optional(),
   mobile: z.string().trim().optional(),
+  recaptchaToken: z.string().optional(),
 });
 
 /**
  * POST /api/auth/firebase
- * Verifies a Firebase Auth ID token, upserts the customer record in MongoDB,
+ * Verifies Google reCAPTCHA + Firebase Auth ID token, upserts the customer record in MongoDB,
  * and issues an HttpOnly session cookie for all portal APIs.
  */
 router.post('/firebase', otpLimiter, validateBody(firebaseAuthSchema), async (req, res, next) => {
   try {
+    const captchaCheck = await verifyRecaptchaToken(req.body.recaptchaToken, req.ip);
+    if (!captchaCheck.valid) {
+      res.status(400).json({ error: captchaCheck.reason || 'reCAPTCHA verification required.' });
+      return;
+    }
+
     const verified = await verifyFirebaseIdToken(req.body.idToken);
     if (!verified.email) {
       res.status(400).json({ error: 'An email address is required on your Firebase account.' });
