@@ -21,7 +21,7 @@ export const env = {
     folder: process.env.CLOUDINARY_FOLDER || 'business-onboarding',
   },
   otpTtlMinutes: Number(process.env.OTP_TTL_MINUTES || 10),
-  supportEmail: process.env.SUPPORT_EMAIL || 'onboarding-support@example.in',
+  supportEmail: process.env.SUPPORT_EMAIL || 'support@ramolifinance.com',
   supportPhone: process.env.SUPPORT_PHONE || '+91-1800-000-2200',
   firebaseProjectId:
     process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '',

@@ -162,7 +162,7 @@ export default function WelcomePage() {
         <aside className="rounded-2xl border border-amber-900/10 bg-white p-6 shadow-xs">
           <h2 className="font-serif text-xl font-bold text-stone-900">Need assistance?</h2>
           <p className="mt-1.5 text-sm text-stone-600">
-            Our onboarding support team is available Monday to Saturday, 9:30 AM – 6:30 PM IST.
+            Our onboarding support team is available Monday to Saturday, 10:00 AM – 5:00 PM IST.
           </p>
           <div className="mt-5 space-y-3 text-sm">
             <div className="flex items-center gap-2.5 rounded-xl bg-amber-50/70 px-3.5 py-3 text-stone-800">
@@ -172,7 +172,7 @@ export default function WelcomePage() {
             <div className="flex items-center gap-2.5 rounded-xl bg-amber-50/70 px-3.5 py-3 text-stone-800">
               <Mail className="h-4 w-4 text-[#b8860b]" aria-hidden="true" />
               <span className="font-medium">
-                {config?.support.email || 'onboarding-support@example.in'}
+                {config?.support.email || 'support@ramolifinance.com'}
               </span>
             </div>
           </div>
